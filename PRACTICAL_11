@@ -1,0 +1,119 @@
+
+# PRACTICAL 11
+# Propositional Logic Inference - Forward Chaining
+
+facts = {
+    ("american", "West"),
+    ("missile", "M1"),
+    ("owns", "Nono", "M1"),
+    ("sells", "West", "M1", "Nono"),
+    ("enemy", "Nono", "America")
+}
+
+
+def rule_weapon(facts):
+    return {
+        ("weapon", f[1])
+        for f in facts if f[0] == "missile"
+    }
+
+
+def rule_hostile(facts):
+    return {
+        ("hostile", f[1])
+        for f in facts
+        if f[0] == "enemy" and f[2] == "America"
+    }
+
+
+def rule_criminal(facts):
+    new_facts = set()
+
+    americans = {
+        f[1] for f in facts if f[0] == "american"
+    }
+    weapons = {
+        f[1] for f in facts if f[0] == "weapon"
+    }
+    hostiles = {
+        f[1] for f in facts if f[0] == "hostile"
+    }
+
+    for f in facts:
+        if f[0] == "sells":
+            x, y, z = f[1], f[2], f[3]
+
+            if x in americans and y in weapons and z in hostiles:
+                new_facts.add(("criminal", x))
+
+    return new_facts
+
+
+RULES = [
+    ("missile(x) -> weapon(x)", rule_weapon),
+    ("enemy(x, America) -> hostile(x)", rule_hostile),
+    (
+        "american(x) & weapon(y) & sells(x,y,z) & hostile(z) -> criminal(x)",
+        rule_criminal
+    )
+]
+
+
+def forward_chain(facts, rules, goal):
+    facts = set(facts)
+    iteration = 0
+
+    print("Initial Facts (KB):")
+    for f in sorted(facts):
+        print(" ", f)
+
+    while True:
+        iteration += 1
+        new_facts = set()
+        fired_this_round = []
+
+        for rule_str, rule_fn in rules:
+            produced = rule_fn(facts) - facts
+
+            if produced:
+                fired_this_round.append((rule_str, produced))
+                new_facts |= produced
+
+        if not new_facts:
+            break
+
+        print(f"\nIteration {iteration}:")
+        for rule_str, produced in fired_this_round:
+            print(" Rule fired:", rule_str)
+            for p in sorted(produced):
+                print("   derived ->", p)
+
+        facts |= new_facts
+
+        if goal in facts:
+            break
+
+    return facts
+
+
+if __name__ == "__main__":
+    print("=" * 65)
+    print("PROPOSITIONAL LOGIC INFERENCE - FORWARD CHAINING")
+    print("Domain: 'West is a criminal'")
+    print("=" * 65)
+
+    goal = ("criminal", "West")
+    final_facts = forward_chain(facts, RULES, goal)
+
+    print("\n" + "-" * 65)
+
+    if goal in final_facts:
+        print("GOAL PROVEN:", goal)
+    else:
+        print("GOAL NOT PROVEN:", goal)
+
+    print("\nFinal Knowledge Base:")
+    for f in sorted(final_facts):
+        print(" ", f)
+
+    print("=" * 65)
