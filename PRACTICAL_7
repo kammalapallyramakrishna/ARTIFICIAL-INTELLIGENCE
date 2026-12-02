@@ -1,0 +1,109 @@
+
+# PRACTICAL 7
+# Bayesian Network for Diagnosis
+
+from pgmpy.models import DiscreteBayesianNetwork
+from pgmpy.factors.discrete import TabularCPD
+from pgmpy.inference import VariableElimination
+
+# Define network structure
+model = DiscreteBayesianNetwork([
+    ("Flu", "Fever"),
+    ("Flu", "Fatigue"),
+    ("Cold", "Cough"),
+    ("Cold", "Fever")
+])
+
+# Define probabilities
+cpd_flu = TabularCPD(
+    variable="Flu", variable_card=2,
+    values=[[0.90], [0.10]]
+)
+
+cpd_cold = TabularCPD(
+    variable="Cold", variable_card=2,
+    values=[[0.80], [0.20]]
+)
+
+cpd_fatigue = TabularCPD(
+    variable="Fatigue", variable_card=2,
+    values=[[0.90, 0.20],
+            [0.10, 0.80]],
+    evidence=["Flu"], evidence_card=[2]
+)
+
+cpd_cough = TabularCPD(
+    variable="Cough", variable_card=2,
+    values=[[0.85, 0.30],
+            [0.15, 0.70]],
+    evidence=["Cold"], evidence_card=[2]
+)
+
+cpd_fever = TabularCPD(
+    variable="Fever", variable_card=2,
+    values=[
+        [0.95, 0.20, 0.30, 0.02],
+        [0.05, 0.80, 0.70, 0.98]
+    ],
+    evidence=["Flu", "Cold"],
+    evidence_card=[2, 2]
+)
+
+# Add CPDs to model
+model.add_cpds(
+    cpd_flu, cpd_cold, cpd_fatigue,
+    cpd_cough, cpd_fever
+)
+
+# Validate model
+assert model.check_model()
+
+print("BAYESIAN NETWORK FOR DIAGNOSIS")
+print("\nNetwork edges:")
+
+for edge in model.edges():
+    print(f"{edge[0]} --> {edge[1]}")
+
+# Perform inference
+infer = VariableElimination(model)
+
+# Query 1
+print("\nQUERY 1: P(Flu | Fever=yes, Cough=yes)")
+q1 = infer.query(
+    variables=["Flu"],
+    evidence={"Fever": 1, "Cough": 1},
+    show_progress=False
+)
+print(q1)
+
+# Query 2
+print("\nQUERY 2: P(Cold | Fever=yes, Fatigue=no)")
+q2 = infer.query(
+    variables=["Cold"],
+    evidence={"Fever": 1, "Fatigue": 0},
+    show_progress=False
+)
+print(q2)
+
+# Query 3
+print("\nQUERY 3: P(Fever)")
+q3 = infer.query(
+    variables=["Fever"],
+    show_progress=False
+)
+print(q3)
+
+# Query 4: MAP query
+print("\nQUERY 4: Most probable Flu/Cold")
+
+map_result = infer.map_query(
+    variables=["Flu", "Cold"],
+    evidence={
+        "Fever": 1,
+        "Fatigue": 1,
+        "Cough": 0
+    },
+    show_progress=False
+)
+
+print(map_result)
